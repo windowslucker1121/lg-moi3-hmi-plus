@@ -14,6 +14,7 @@ The screenshots show the HMI interface with example readings.
 - [Disable start-stop](#disable-start-stop)
 - [Remember driving profile](#remember-driving-profile)
 - [Remember Lane Assist](#remember-lane-assist)
+- [Raise the charge target with a held key](#raise-the-charge-target-with-a-held-key)
 - [Welcome and goodbye sounds](#welcome-and-goodbye-sounds)
 - [Automatic OEM startup recovery](#automatic-oem-startup-recovery)
 - [Language](#language)
@@ -31,7 +32,7 @@ Open **HMI+** at the bottom of **System settings** to access the custom settings
 | --- | --- |
 | Display & tiles | Tile backgrounds, dial faces, pointers, scale options, title visibility, Shift light RPM thresholds, page visibility and tile reset. |
 | Navigation & maps | Cluster map source and Navigation tile source together at the top, followed by cluster-map controls. |
-| Vehicle preferences | Disable start-stop, Remember driving profile, Remember lane assist, Show all driving profiles (display only), Welcome sound and Goodbye sound. |
+| Vehicle preferences | Disable start-stop, Remember driving profile, Remember lane assist, Show all driving profiles (display only), Hold a key to raise the charge target, Welcome sound and Goodbye sound. |
 | Updates & information | Installed/USB release and installation status, Check USB update, Install / update from USB, Export diagnostics to USB, Roll back HMI+, Uninstall HMI+ and Restart head unit. |
 
 The factory ambient-light editor and native factory controls retain their existing locations.
@@ -312,6 +313,36 @@ This remembers the **main profile**, not the individual component settings or El
 **System settings → HMI+ → Vehicle preferences → Show all driving profiles (display only)** exposes additional profile choices in the HMI. It does not enable new drivetrain or chassis capabilities. Vehicle support determines whether a selected profile can be applied. This setting is saved separately from Remember driving profile.
 
 ![Vehicle preferences with the display-only driving-profile setting](images/vehicle-preferences.png)
+
+## Raise the charge target with a held key
+
+For plug-in hybrids. **System settings → HMI+ → Vehicle preferences → Hold a key to raise the charge target** lets you hold a steering-wheel key to raise the battery charge target to 100 %, without opening the hybrid screen. It defaults to **Off**.
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| Trigger key | Mute (press left roller), Press right roller, VIEW button, Voice button | Mute |
+| Hold time | 2, 3, 4 or 5 s | 3 s |
+| Raise all the way to 100 % | On, or Off for a single step | On |
+| Undo the mute caused by holding Mute | On, Off | Off |
+
+The key keeps its factory function. Releasing Mute after a hold therefore still toggles mute, unless you enable the last option. With 4 or 5 s, the hold is recognised when you release the key.
+
+HMI+ sends the same requests as the taps on the factory hybrid screen, starting from the active mode:
+
+| Step | When | Requests, in order | Confirmed by |
+| --- | --- | --- | --- |
+| Hybrid | In E-Mode | `setCharismaActiveOperationMode(2)` | Operation mode 2 |
+| Individual | In automatic Hybrid | `setCharismaActiveOperationMode(5)`, `setHybridChargeTrend(255, 2)` | Operation mode 5 with trend selection 2 |
+| **+** | Until the target is 100 % | `setHybridChargeTrend(255, 3)`, `setCharismaActiveOperationMode(4)` | Trend selection 3 with a higher target |
+
+- Nothing is sent unless the ignition is on and the vehicle reports SOC control as available (`socControlMode` state 2, reason 0). Leaving E-Mode also requires `evMode` and `hybridMode`.
+- Each step waits up to 5 seconds for its confirmation. Without one the sequence ends, and no request is retried. The vehicle stays in the last confirmed mode.
+- One hold sends at most one Hybrid, one Individual and five **+** taps. Nothing is sent when the target is already 100 % or the current mode is unknown.
+- Switching the ignition off or changing any of these settings cancels a sequence in progress.
+
+> **Warning:** Leaving E-Mode and raising the charge target can start the combustion engine, including while the car is parked. Only use it outdoors, never in a closed garage.
+
+The vehicle controls how it charges towards the target. HMI+ does not switch back to the previous mode afterwards.
 
 ## Welcome and goodbye sounds
 

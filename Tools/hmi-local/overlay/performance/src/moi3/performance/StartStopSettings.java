@@ -26,6 +26,7 @@ final class StartStopSettings {
         boolean profileBusy=DrivingProfileSettings.restoring();
         memory.tick(now,profileBusy,protectedWindow);
         LaneAssistSettings.tick(now,DrivingProfileSettings.feedback(),protectedWindow,profileBusy);
+        HoldChargeSettings.tick(now);
     }
     private static StartStopControl connect(){
         if(ServiceManager.bundleContext==null)return null;
